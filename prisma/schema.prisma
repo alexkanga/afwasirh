@@ -1,0 +1,964 @@
+// SIRH - Système d'Information des Ressources Humaines
+// Complete HR Management System for Pan-African Organization
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum UserRole {
+  SUPER_ADMIN
+  HR_ADMIN
+  HR_OFFICER
+  MANAGER
+  FINANCE
+  HSE_ADMIN
+  EXECUTIVE
+  EMPLOYEE
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  TERMINATED
+  SUSPENDED
+  ON_LEAVE
+  PROBATION
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum EmploymentCategory {
+  PERMANENT
+  TEMPORARY
+  CONSULTANT
+  INTERN
+  VOLUNTEER
+}
+
+enum ContractStatus {
+  ACTIVE
+  EXPIRED
+  TERMINATED
+  RENEWED
+  PENDING
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  OPEN
+  INVESTIGATING
+  RESOLVED
+  CLOSED
+}
+
+enum TrainingStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum RecruitmentStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+  CANCELLED
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFERED
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum PerformanceRating {
+  EXCELLENT
+  GOOD
+  SATISFACTORY
+  NEEDS_IMPROVEMENT
+  UNSATISFACTORY
+}
+
+enum GoalStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  EXCEEDED
+}
+
+// =============================================================================
+// AUTHENTICATION & USERS
+// =============================================================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String?
+  role          UserRole  @default(EMPLOYEE)
+  isActive      Boolean   @default(true)
+  lastLoginAt   DateTime?
+  employeeId    String?   @unique
+  employee      Employee?
+  sessions      Session[]
+  auditLogs     AuditLog[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime
+  token        String   @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// =============================================================================
+// ORGANIZATION STRUCTURE
+// =============================================================================
+
+model Country {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  region      String?  // African region: West, East, Central, North, South
+  isActive    Boolean  @default(true)
+  sites       Site[]
+  employees   Employee[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Site {
+  id            String        @id @default(cuid())
+  code          String        @unique
+  name          String
+  countryId     String
+  country       Country       @relation(fields: [countryId], references: [id])
+  address       String?
+  city          String?
+  isActive      Boolean       @default(true)
+  directorateId String?
+  directorate   Directorate?  @relation(fields: [directorateId], references: [id])
+  employees     Employee[]
+  departments   Department[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model Directorate {
+  id           String       @id @default(cuid())
+  code         String       @unique
+  name         String
+  description  String?
+  isActive     Boolean      @default(true)
+  sites        Site[]
+  departments  Department[]
+  employees    Employee[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Department {
+  id             String      @id @default(cuid())
+  code           String      @unique
+  name           String
+  description    String?
+  directorateId  String
+  directorate    Directorate @relation(fields: [directorateId], references: [id])
+  siteId         String?
+  site           Site?       @relation(fields: [siteId], references: [id])
+  isActive       Boolean     @default(true)
+  services       Service[]
+  employees      Employee[]
+  recruitmentRequests RecruitmentRequest[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+}
+
+model Service {
+  id            String      @id @default(cuid())
+  code          String      @unique
+  name          String
+  description   String?
+  departmentId  String
+  department    Department  @relation(fields: [departmentId], references: [id])
+  isActive      Boolean     @default(true)
+  employees     Employee[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model Position {
+  id            String      @id @default(cuid())
+  code          String      @unique
+  title         String
+  description   String?
+  gradeId       String?
+  grade         Grade?      @relation(fields: [gradeId], references: [id])
+  isCritical    Boolean     @default(false)
+  isActive      Boolean     @default(true)
+  employees     Employee[]
+  jobOpenings   JobOpening[]
+  recruitmentRequests RecruitmentRequest[]
+  successionPlans SuccessionPlan[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model Grade {
+  id           String      @id @default(cuid())
+  code         String      @unique
+  name         String
+  level        Int
+  minSalary    Float?
+  maxSalary    Float?
+  description  String?
+  isActive     Boolean     @default(true)
+  positions    Position[]
+  employees    Employee[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+// =============================================================================
+// PROJECTS & PROGRAMS
+// =============================================================================
+
+model Project {
+  id            String            @id @default(cuid())
+  code          String            @unique
+  name          String
+  description   String?
+  startDate     DateTime?
+  endDate       DateTime?
+  budget        Float?
+  currency      String            @default("EUR")
+  isActive      Boolean           @default(true)
+  assignments   EmployeeProjectAssignment[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model EmployeeProjectAssignment {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id])
+  role        String?
+  startDate   DateTime
+  endDate     DateTime?
+  allocation  Float     @default(100) // percentage
+  isFunded    Boolean   @default(false)
+  fundingSource String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  @@unique([employeeId, projectId])
+}
+
+// =============================================================================
+// EMPLOYEES
+// =============================================================================
+
+model Employee {
+  id                  String          @id @default(cuid())
+  employeeCode        String          @unique
+  firstName           String
+  lastName            String
+  email               String          @unique
+  personalEmail       String?
+  phone               String?
+  gender              Gender
+  dateOfBirth         DateTime?
+  nationality         String?
+  photoUrl            String?
+  
+  // Organizational Assignment
+  countryId           String?
+  country             Country?        @relation(fields: [countryId], references: [id])
+  siteId              String?
+  site                Site?           @relation(fields: [siteId], references: [id])
+  directorateId       String?
+  directorate         Directorate?    @relation(fields: [directorateId], references: [id])
+  departmentId        String?
+  department          Department?     @relation(fields: [departmentId], references: [id])
+  serviceId           String?
+  service             Service?        @relation(fields: [serviceId], references: [id])
+  positionId          String?
+  position            Position?       @relation(fields: [positionId], references: [id])
+  gradeId             String?
+  grade               Grade?          @relation(fields: [gradeId], references: [id])
+  managerId           String?
+  manager             Employee?       @relation("ManagerSubordinate", fields: [managerId], references: [id])
+  
+  // Employment Details
+  employmentCategory  EmploymentCategory @default(PERMANENT)
+  hireDate            DateTime
+  terminationDate     DateTime?
+  status              EmployeeStatus  @default(ACTIVE)
+  
+  // Flags
+  isInternationalStaff Boolean        @default(false)
+  isTechnicalStaff     Boolean        @default(false)
+  isLeadershipRole     Boolean        @default(false)
+  isCriticalRole       Boolean        @default(false)
+  isStaffRepresentative Boolean       @default(false)
+  
+  // Additional Info
+  workingLanguage     String?
+  disabilityStatus    String?
+  emergencyContact    String?
+  emergencyPhone      String?
+  notes               String?
+  
+  // Relations
+  userId              String?         @unique
+  user                User?           @relation(fields: [userId], references: [id])
+  subordinates        Employee[]      @relation("ManagerSubordinate")
+  contracts           Contract[]
+  leaveBalances       LeaveBalance[]
+  leaveRequests       LeaveRequest[]
+  absenceRecords      AbsenceRecord[]
+  salaryRecords       SalaryRecord[]
+  bonuses             Bonus[]
+  overtimeRecords     OvertimeRecord[]
+  projectAssignments  EmployeeProjectAssignment[]
+  safetyIncidents     SafetyIncident[]
+  healthRecords       OccupationalHealthRecord[]
+  trainingAttendances TrainingAttendance[]
+  performanceReviews  PerformanceReview[]
+  goals               Goal[]
+  promotions          PromotionRecord[]
+  mobilityRecords     MobilityRecord[]
+  successionPlans     SuccessionPlan[]
+  employeeLanguages   EmployeeLanguage[]
+  receivedBy          AuditLog[]
+  
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+}
+
+// =============================================================================
+// CONTRACTS
+// =============================================================================
+
+model ContractType {
+  id          String     @id @default(cuid())
+  code        String     @unique
+  name        String
+  description String?
+  isActive    Boolean    @default(true)
+  contracts   Contract[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Contract {
+  id              String         @id @default(cuid())
+  employeeId      String
+  employee        Employee       @relation(fields: [employeeId], references: [id])
+  contractTypeId  String
+  contractType    ContractType   @relation(fields: [contractTypeId], references: [id])
+  startDate       DateTime
+  endDate         DateTime?
+  status          ContractStatus @default(ACTIVE)
+  workHours       Float          @default(40)
+  weeklyHours     Float          @default(40)
+  fte             Float          @default(1.0) // Full-time equivalent
+  baseSalary      Float
+  currency        String         @default("EUR")
+  probationEndDate DateTime?
+  isRenewable     Boolean        @default(true)
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+// =============================================================================
+// LEAVE & ABSENCES
+// =============================================================================
+
+model LeaveType {
+  id            String        @id @default(cuid())
+  code          String        @unique
+  name          String
+  description   String?
+  isPaid        Boolean       @default(true)
+  maxDaysPerYear Float?
+  carryOver     Boolean       @default(true)
+  isActive      Boolean       @default(true)
+  leaveBalances LeaveBalance[]
+  leaveRequests LeaveRequest[]
+  absenceRecords AbsenceRecord[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model LeaveBalance {
+  id          String     @id @default(cuid())
+  employeeId  String
+  employee    Employee   @relation(fields: [employeeId], references: [id])
+  leaveTypeId String
+  leaveType   LeaveType  @relation(fields: [leaveTypeId], references: [id])
+  year        Int
+  entitled    Float
+  used        Float      @default(0)
+  remaining   Float
+  carriedOver Float      @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  
+  @@unique([employeeId, leaveTypeId, year])
+}
+
+model LeaveRequest {
+  id          String            @id @default(cuid())
+  employeeId  String
+  employee    Employee          @relation(fields: [employeeId], references: [id])
+  leaveTypeId String
+  leaveType   LeaveType         @relation(fields: [leaveTypeId], references: [id])
+  startDate   DateTime
+  endDate     DateTime
+  days        Float
+  reason      String?
+  status      LeaveRequestStatus @default(PENDING)
+  approvedBy  String?
+  approvedAt  DateTime?
+  rejectionReason String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model AbsenceRecord {
+  id          String     @id @default(cuid())
+  employeeId  String
+  employee    Employee   @relation(fields: [employeeId], references: [id])
+  leaveTypeId String?
+  leaveType   LeaveType? @relation(fields: [leaveTypeId], references: [id])
+  date        DateTime
+  days        Float      @default(1)
+  reason      String?
+  isJustified Boolean    @default(true)
+  notes       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+// =============================================================================
+// SALARY & COMPENSATION
+// =============================================================================
+
+model SalaryRecord {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  month       Int
+  year        Int
+  baseSalary  Float
+  grossSalary Float
+  netSalary   Float?
+  currency    String    @default("EUR")
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  @@unique([employeeId, month, year])
+}
+
+model Bonus {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  type        String
+  amount      Float
+  currency    String    @default("EUR")
+  date        DateTime
+  reason      String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model OvertimeRecord {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  date        DateTime
+  hours       Float
+  rate        Float?
+  amount      Float?
+  currency    String    @default("EUR")
+  reason      String?
+  isApproved  Boolean   @default(false)
+  approvedBy  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// =============================================================================
+// HEALTH & SAFETY
+// =============================================================================
+
+model IncidentType {
+  id            String          @id @default(cuid())
+  code          String          @unique
+  name          String
+  category      String? // AT, TRAJET, MP, INCIDENT
+  description   String?
+  isActive      Boolean         @default(true)
+  incidents     SafetyIncident[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model SafetyIncident {
+  id              String          @id @default(cuid())
+  employeeId      String?
+  employee        Employee?       @relation(fields: [employeeId], references: [id])
+  incidentTypeId  String
+  incidentType    IncidentType    @relation(fields: [incidentTypeId], references: [id])
+  date            DateTime
+  location        String?
+  description     String
+  severity        IncidentSeverity @default(LOW)
+  status          IncidentStatus  @default(OPEN)
+  daysLost        Int             @default(0)
+  rootCause       String?
+  correctiveAction String?
+  resolvedAt      DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model OccupationalHealthRecord {
+  id              String    @id @default(cuid())
+  employeeId      String
+  employee        Employee  @relation(fields: [employeeId], references: [id])
+  date            DateTime
+  type            String
+  result          String?
+  restrictions    String?
+  isFitForWork    Boolean   @default(true)
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model PreventionAction {
+  id            String    @id @default(cuid())
+  title         String
+  description   String?
+  category      String?
+  responsibleId String?
+  dueDate       DateTime?
+  status        String    @default("PENDING")
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model PreventionMeeting {
+  id            String    @id @default(cuid())
+  title         String
+  date          DateTime
+  location      String?
+  attendees     String?
+  topics        String?
+  decisions     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+// =============================================================================
+// TRAINING
+// =============================================================================
+
+model TrainingCategory {
+  id          String     @id @default(cuid())
+  code        String     @unique
+  name        String
+  description String?
+  isActive    Boolean    @default(true)
+  trainings   Training[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Training {
+  id              String            @id @default(cuid())
+  code            String            @unique
+  title           String
+  description     String?
+  categoryId      String?
+  category        TrainingCategory? @relation(fields: [categoryId], references: [id])
+  duration        Float? // hours
+  provider        String?
+  cost            Float?
+  currency        String            @default("EUR")
+  isMandatory     Boolean           @default(false)
+  isActive        Boolean           @default(true)
+  sessions        TrainingSession[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model TrainingSession {
+  id            String            @id @default(cuid())
+  trainingId    String
+  training      Training          @relation(fields: [trainingId], references: [id])
+  startDate     DateTime
+  endDate       DateTime
+  location      String?
+  instructor    String?
+  maxAttendees  Int?
+  status        TrainingStatus    @default(SCHEDULED)
+  attendances   TrainingAttendance[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model TrainingAttendance {
+  id            String          @id @default(cuid())
+  employeeId    String
+  employee      Employee        @relation(fields: [employeeId], references: [id])
+  sessionId     String
+  session       TrainingSession @relation(fields: [sessionId], references: [id])
+  status        String          @default("REGISTERED")
+  completed     Boolean         @default(false)
+  certificateUrl String?
+  notes         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  
+  @@unique([employeeId, sessionId])
+}
+
+model TrainingBudget {
+  id          String    @id @default(cuid())
+  year        Int       @unique
+  amount      Float
+  currency    String    @default("EUR")
+  spent       Float     @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// =============================================================================
+// PERFORMANCE & CAREER
+// =============================================================================
+
+model PerformanceCycle {
+  id          String    @id @default(cuid())
+  name        String
+  year        Int
+  startDate   DateTime
+  endDate     DateTime
+  status      String    @default("OPEN")
+  reviews     PerformanceReview[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model PerformanceReview {
+  id              String            @id @default(cuid())
+  employeeId      String
+  employee        Employee          @relation(fields: [employeeId], references: [id])
+  cycleId         String
+  cycle           PerformanceCycle  @relation(fields: [cycleId], references: [id])
+  reviewerId      String?
+  reviewDate      DateTime?
+  selfAssessment  String?
+  managerAssessment String?
+  rating          PerformanceRating?
+  strengths       String?
+  improvements    String?
+  goals           Goal[]
+  status          String            @default("PENDING")
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model Goal {
+  id              String          @id @default(cuid())
+  employeeId      String
+  employee        Employee        @relation(fields: [employeeId], references: [id])
+  reviewId        String?
+  review          PerformanceReview? @relation(fields: [reviewId], references: [id])
+  title           String
+  description     String?
+  targetDate      DateTime?
+  status          GoalStatus      @default(NOT_STARTED)
+  progress        Int             @default(0)
+  comments        String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model PromotionRecord {
+  id              String    @id @default(cuid())
+  employeeId      String
+  employee        Employee  @relation(fields: [employeeId], references: [id])
+  previousPositionId String?
+  newPositionId   String?
+  previousGradeId String?
+  newGradeId      String?
+  previousSalary  Float?
+  newSalary       Float?
+  effectiveDate   DateTime
+  reason          String?
+  approvedBy      String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model MobilityRecord {
+  id              String    @id @default(cuid())
+  employeeId      String
+  employee        Employee  @relation(fields: [employeeId], references: [id])
+  type            String    // TRANSFER, PROMOTION, DEMOTION, LATERAL
+  previousSiteId  String?
+  newSiteId       String?
+  previousDepartmentId String?
+  newDepartmentId String?
+  previousServiceId String?
+  newServiceId    String?
+  effectiveDate   DateTime
+  reason          String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model SuccessionPlan {
+  id              String    @id @default(cuid())
+  positionId      String
+  position        Position  @relation(fields: [positionId], references: [id])
+  employeeId      String?
+  employee        Employee? @relation(fields: [employeeId], references: [id])
+  readiness       String?   // READY, READY_1_2_YEARS, READY_3_5_YEARS
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+// =============================================================================
+// RECRUITMENT
+// =============================================================================
+
+model RecruitmentSource {
+  id            String        @id @default(cuid())
+  code          String        @unique
+  name          String
+  isActive      Boolean       @default(true)
+  applications  Application[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model ExitReason {
+  id            String     @id @default(cuid())
+  code          String     @unique
+  name          String
+  category      String?    // VOLUNTARY, INVOLUNTARY
+  isActive      Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model RecruitmentRequest {
+  id            String            @id @default(cuid())
+  positionId    String?
+  position      Position?         @relation(fields: [positionId], references: [id])
+  title         String
+  departmentId  String?
+  department    Department?       @relation(fields: [departmentId], references: [id])
+  description   String?
+  quantity      Int               @default(1)
+  status        RecruitmentStatus @default(OPEN)
+  requestDate   DateTime          @default(now())
+  targetDate    DateTime?
+  approvedBy    String?
+  approvedAt    DateTime?
+  jobOpening    JobOpening?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model JobOpening {
+  id                  String        @id @default(cuid())
+  requestId           String?       @unique
+  request             RecruitmentRequest? @relation(fields: [requestId], references: [id])
+  positionId          String?
+  position            Position?     @relation(fields: [positionId], references: [id])
+  title               String
+  description         String?
+  requirements        String?
+  location            String?
+  salaryRange         String?
+  openDate            DateTime      @default(now())
+  closeDate           DateTime?
+  status              RecruitmentStatus @default(OPEN)
+  applications        Application[]
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+}
+
+model Candidate {
+  id            String        @id @default(cuid())
+  firstName     String
+  lastName      String
+  email         String        @unique
+  phone         String?
+  resumeUrl     String?
+  linkedInUrl   String?
+  source        String?
+  notes         String?
+  applications  Application[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model Application {
+  id              String          @id @default(cuid())
+  candidateId     String
+  candidate       Candidate       @relation(fields: [candidateId], references: [id])
+  jobOpeningId    String
+  jobOpening      JobOpening      @relation(fields: [jobOpeningId], references: [id])
+  sourceId        String?
+  source          RecruitmentSource? @relation(fields: [sourceId], references: [id])
+  status          ApplicationStatus @default(APPLIED)
+  appliedAt       DateTime        @default(now())
+  notes           String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model ProbationReview {
+  id            String    @id @default(cuid())
+  employeeId    String
+  reviewDate    DateTime
+  result        String    // CONFIRMED, EXTENDED, TERMINATED
+  notes         String?
+  reviewerId    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+// =============================================================================
+// AUDIT & LOGGING
+// =============================================================================
+
+model AuditLog {
+  id          String    @id @default(cuid())
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id])
+  action      String
+  entityType  String
+  entityId    String?
+  employeeId  String?
+  employee    Employee? @relation(fields: [employeeId], references: [id])
+  oldValues   String?   // JSON
+  newValues   String?   // JSON
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime  @default(now())
+}
+
+// =============================================================================
+// SETTINGS & ALERTS
+// =============================================================================
+
+model Alert {
+  id          String    @id @default(cuid())
+  type        String
+  title       String
+  message     String
+  severity    String    @default("INFO")
+  entityType  String?
+  entityId    String?
+  isRead      Boolean   @default(false)
+  isResolved  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Setting {
+  id          String    @id @default(cuid())
+  key         String    @unique
+  value       String
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// =============================================================================
+// DOCUMENTS
+// =============================================================================
+
+model EmployeeDocument {
+  id          String    @id @default(cuid())
+  employeeId  String
+  name        String
+  type        String
+  url         String?
+  expiryDate  DateTime?
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// =============================================================================
+// LANGUAGES
+// =============================================================================
+
+model Language {
+  id          String            @id @default(cuid())
+  code        String            @unique
+  name        String
+  employeeLanguages EmployeeLanguage[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model EmployeeLanguage {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  languageId  String
+  language    Language  @relation(fields: [languageId], references: [id])
+  proficiency String    // NATIVE, FLUENT, INTERMEDIATE, BASIC
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
