@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -17,32 +17,15 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, LogIn, Building2 } from "lucide-react";
 import Link from "next/link";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
-  const errorParam = searchParams.get("error");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-
-  // Handle error from URL
-  useEffect(() => {
-    if (errorParam) {
-      switch (errorParam) {
-        case "Configuration":
-          setError("Server configuration error. Please try again.");
-          break;
-        case "AccessDenied":
-          setError("Access denied. Please check your credentials.");
-          break;
-        default:
-          setError("An error occurred. Please try again.");
-      }
-    }
-  }, [errorParam]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,19 +34,26 @@ export default function LoginPage() {
 
     try {
       const result = await signIn("credentials", {
-        email,
+        email: email.toLowerCase().trim(),
         password,
         redirect: false,
+        callbackUrl,
       });
 
+      console.log("SignIn result:", result);
+
       if (result?.error) {
-        setError("Invalid email or password. Please try again.");
+        setError("Email ou mot de passe invalide. Veuillez réessayer.");
+      } else if (result?.ok && result?.url) {
+        // Success - redirect to the callback URL
+        window.location.href = result.url;
       } else {
-        router.push(callbackUrl);
-        router.refresh();
+        // Unexpected result
+        setError("Une erreur inattendue s'est produite.");
       }
-    } catch {
-      setError("An unexpected error occurred. Please try again.");
+    } catch (err) {
+      console.error("Login error:", err);
+      setError("Une erreur inattendue s'est produite. Veuillez réessayer.");
     } finally {
       setIsLoading(false);
     }
@@ -81,7 +71,7 @@ export default function LoginPage() {
             SIRH
           </h1>
           <p className="text-slate-500 dark:text-slate-400">
-            Human Resources Management System
+            Système d&apos;Information des Ressources Humaines
           </p>
         </div>
 
@@ -89,10 +79,10 @@ export default function LoginPage() {
         <Card className="shadow-lg border-slate-200 dark:border-slate-700">
           <CardHeader className="space-y-1">
             <CardTitle className="text-xl font-semibold text-center">
-              Welcome back
+              Bienvenue
             </CardTitle>
             <CardDescription className="text-center">
-              Enter your credentials to access your account
+              Entrez vos identifiants pour accéder à votre compte
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -108,7 +98,7 @@ export default function LoginPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="name@company.com"
+                  placeholder="email@organisation.org"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -120,12 +110,12 @@ export default function LoginPage() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="password">Password</Label>
+                  <Label htmlFor="password">Mot de passe</Label>
                   <Link
                     href="/forgot-password"
                     className="text-sm text-primary hover:underline"
                   >
-                    Forgot password?
+                    Mot de passe oublié?
                   </Link>
                 </div>
                 <Input
@@ -149,34 +139,49 @@ export default function LoginPage() {
                 {isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Signing in...
+                    Connexion en cours...
                   </>
                 ) : (
                   <>
                     <LogIn className="mr-2 h-4 w-4" />
-                    Sign in
+                    Se connecter
                   </>
                 )}
               </Button>
             </form>
 
-            <div className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-              Don&apos;t have an account?{" "}
-              <Link
-                href="/register"
-                className="text-primary font-medium hover:underline"
-              >
-                Contact HR
-              </Link>
+            <div className="mt-6 p-4 bg-muted rounded-lg">
+              <p className="text-sm font-medium mb-2">Comptes de démonstration:</p>
+              <div className="text-xs space-y-1 text-muted-foreground">
+                <p className="font-semibold text-primary">Ghost Admin (toujours disponible):</p>
+                <p><code className="bg-background px-1 rounded">kalexane@gmail.com</code> - <code className="bg-background px-1 rounded">kalexane</code></p>
+                <p className="mt-2 font-semibold">Base de données:</p>
+                <p><code className="bg-background px-1 rounded">superadmin@sirh.org</code> - Super Admin</p>
+                <p><code className="bg-background px-1 rounded">hradmin@sirh.org</code> - RH Admin</p>
+                <p><code className="bg-background px-1 rounded">employee@sirh.org</code> - Employé</p>
+                <p className="mt-2">Mot de passe DB: <code className="bg-background px-1 rounded">Admin123!</code></p>
+              </div>
             </div>
           </CardContent>
         </Card>
 
         {/* Footer */}
         <p className="mt-8 text-center text-sm text-slate-400">
-          © {new Date().getFullYear()} SIRH - Pan-African HR Management System
+          © {new Date().getFullYear()} SIRH - Système RH Panafricain
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    }>
+      <LoginForm />
+    </Suspense>
   );
 }
