@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { usePathname } from "next/navigation"
 import {
   Home,
@@ -18,7 +19,6 @@ import {
   Settings,
   ShieldCheck,
   ChevronDown,
-  ChevronRight,
   type LucideIcon,
 } from "lucide-react"
 
@@ -261,12 +261,18 @@ export function AppSidebar({ isAdmin = false, userRole }: AppSidebarProps) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href="/dashboard" className="flex items-center gap-2">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Shield className="size-4" />
+              <Link href="/dashboard" className="flex items-center gap-3">
+                <div className="flex aspect-square size-10 items-center justify-center rounded-xl overflow-hidden" style={{ backgroundColor: "#362981" }}>
+                  <Image 
+                    src="/logo.jpg" 
+                    alt="SIRH Logo" 
+                    width={40} 
+                    height={40}
+                    className="object-contain p-1"
+                  />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">SIRH</span>
+                  <span className="truncate font-bold" style={{ color: "#362981" }}>SIRH</span>
                   <span className="truncate text-xs text-muted-foreground">
                     HR Management
                   </span>

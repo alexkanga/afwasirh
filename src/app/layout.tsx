@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   keywords: ["SIRH", "HR", "Human Resources", "Management System", "Next.js", "TypeScript"],
   authors: [{ name: "SIRH Team" }],
   icons: {
-    icon: "/logo.svg",
+    icon: "/logo.jpg",
   },
   openGraph: {
     title: "SIRH - HR Management System",

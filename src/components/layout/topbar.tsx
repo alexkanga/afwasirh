@@ -3,6 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import Image from "next/image"
 import {
   Menu,
   Search,
@@ -12,7 +13,6 @@ import {
   Bell,
   Moon,
   Sun,
-  Shield,
 } from "lucide-react"
 import { useTheme } from "next-themes"
 
@@ -71,8 +71,16 @@ export function Topbar({ user, onLogout }: TopbarProps) {
       <div className="flex items-center gap-2">
         <SidebarTrigger className="-ml-1" />
         <Link href="/dashboard" className="flex items-center gap-2 font-semibold lg:hidden">
-          <Shield className="size-5 text-primary" />
-          <span>SIRH</span>
+          <div className="flex items-center justify-center w-8 h-8 rounded-lg overflow-hidden" style={{ backgroundColor: "#362981" }}>
+            <Image 
+              src="/logo.png" 
+              alt="SIRH Logo" 
+              width={32} 
+              height={32}
+              className="object-contain p-1"
+            />
+          </div>
+          <span style={{ color: "#362981" }}>SIRH</span>
         </Link>
       </div>
 
@@ -85,6 +93,7 @@ export function Topbar({ user, onLogout }: TopbarProps) {
               type="search"
               placeholder="Search employees, contracts, reports..."
               className="w-full pl-9 h-9 bg-muted/50 border-0 focus-visible:ring-1"
+              style={{ backgroundColor: "#EBF8F9" }}
             />
           </div>
         </form>
@@ -115,8 +124,8 @@ export function Topbar({ user, onLogout }: TopbarProps) {
             <Button variant="ghost" size="icon" className="h-8 w-8 relative">
               <Bell className="size-4" />
               <Badge 
-                variant="destructive" 
-                className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full p-0 flex items-center justify-center text-[10px]"
+                className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full p-0 flex items-center justify-center text-[10px] text-white"
+                style={{ backgroundColor: "#009446" }}
               >
                 3
               </Badge>
@@ -159,7 +168,7 @@ export function Topbar({ user, onLogout }: TopbarProps) {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="cursor-pointer text-center justify-center">
-              <span className="text-sm text-primary">View all notifications</span>
+              <span className="text-sm" style={{ color: "#362981" }}>View all notifications</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -170,7 +179,7 @@ export function Topbar({ user, onLogout }: TopbarProps) {
             <Button variant="ghost" className="h-8 gap-2 px-2">
               <Avatar className="h-7 w-7">
                 <AvatarImage src={user?.avatar} alt={user?.name} />
-                <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+                <AvatarFallback className="text-xs text-white" style={{ backgroundColor: "#362981" }}>{initials}</AvatarFallback>
               </Avatar>
               <div className="hidden md:flex flex-col items-start text-left">
                 <span className="text-sm font-medium leading-none">
