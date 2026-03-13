@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, Suspense } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -37,18 +37,17 @@ function LoginForm() {
         email: email.toLowerCase().trim(),
         password,
         redirect: false,
-        callbackUrl,
       });
 
       console.log("SignIn result:", result);
 
       if (result?.error) {
         setError("Email ou mot de passe invalide. Veuillez réessayer.");
-      } else if (result?.ok && result?.url) {
-        // Success - redirect to the callback URL
-        window.location.href = result.url;
+      } else if (result?.ok) {
+        // Success - redirect using relative path (not result.url which contains localhost)
+        router.push(callbackUrl);
+        router.refresh();
       } else {
-        // Unexpected result
         setError("Une erreur inattendue s'est produite.");
       }
     } catch (err) {
